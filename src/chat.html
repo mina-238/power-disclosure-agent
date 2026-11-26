@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전력기기 공시 도우미</title>
+<style>
+  :root { --bg:#f2f8ff; --card:#ffffff; --text:#1f2d3d; --muted:#6f8096; --line:#dbe8f5; --accent:#3b82f6; --me1:#4f8cff; --me2:#38c6d9; --chip:#eaf3ff; --shadow:0 2px 10px rgba(59,130,246,.10); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,#e9f4ff 0%,#f7fbff 45%,#f2fbf9 100%) fixed; color:var(--text); font:15px/1.65 system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:20px 16px 150px; }
+  h1 { font-size:20px; margin:4px 0 2px; color:#1d4ed8; }
+  .sub { color:var(--muted); font-size:13px; margin:0 0 16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  .chips button { background:var(--chip); color:#2563c9; border:1px solid #cfe2fb; border-radius:999px; padding:7px 13px; font:inherit; font-size:13px; cursor:pointer; }
+  .chips button:hover { background:#dcebff; border-color:var(--accent); }
+  .msg { margin:12px 0; display:flex; }
+  .msg.me { justify-content:flex-end; }
+  .bubble { max-width:92%; padding:12px 15px; border-radius:16px; background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); overflow-wrap:anywhere; }
+  .me .bubble { background:linear-gradient(135deg,var(--me1),var(--me2)); color:#fff; border-color:transparent; white-space:pre-wrap; }
+  .bubble.err { border-color:#f0a3a3; background:#fff5f5; }
+  .bubble table { border-collapse:collapse; margin:8px 0; font-size:14px; }
+  .bubble th, .bubble td { border:1px solid var(--line); padding:5px 10px; text-align:left; }
+  .bubble th { background:#eaf3ff; color:#2563c9; }
+  .src { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); color:var(--muted); font-size:13px; }
+  details { margin-top:8px; font-size:13px; color:var(--muted); }
+  summary { cursor:pointer; }
+  details pre { white-space:pre-wrap; margin:6px 0; padding:8px 10px; background:#f3f8ff; border-radius:8px; font:12px/1.5 ui-monospace,Consolas,monospace; color:var(--text); overflow-wrap:anywhere; }
+  form { position:fixed; left:0; right:0; bottom:0; background:linear-gradient(rgba(242,248,255,0), #f2f8ff 35%); padding:18px 16px 16px; }
+  .row { max-width:760px; margin:0 auto; display:flex; gap:8px; }
+  textarea { flex:1; resize:none; height:48px; line-height:1.4; scrollbar-width:none; padding:11px 13px; border:1px solid var(--line); border-radius:14px; background:var(--card); color:var(--text); font:inherit; box-shadow:var(--shadow); }
+  textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .send { background:linear-gradient(135deg,var(--me1),var(--me2)); color:#fff; border:0; border-radius:14px; padding:0 20px; font:inherit; font-weight:600; cursor:pointer; }
+  .send:disabled { opacity:.5; cursor:wait; }
+  .note { max-width:760px; margin:6px auto 0; color:var(--muted); font-size:12px; }
+  .dots::after { content:""; animation:d 1.2s steps(4) infinite; }
+  @keyframes d { 0%{content:""} 25%{content:"."} 50%{content:".."} 75%{content:"..."} }
+</style>
+</head>
+<body>
+<main>
+  <h1>전력기기 공시 도우미</h1>
+  <p class="sub">HD현대일렉트릭 · LS ELECTRIC · 효성중공업 공시를 근거로 쉽게 설명해 드려요. 투자 판단은 하지 않아요.</p>
+  <div class="chips" id="chips"></div>
+  <div id="log"></div>
+</main>
+<form id="f">
+  <div class="row">
+    <textarea id="q" placeholder="궁금한 점을 물어보세요" autofocus></textarea>
+    <button class="send" id="send">보내기</button>
+  </div>
+  <p class="note">답변까지 25~30초쯤 걸려요. Enter 전송 · Shift+Enter 줄바꿈 · 개인정보는 입력하지 마세요.</p>
+</form>
+<script>
+const $ = id => document.getElementById(id);
+let threadId = null, busy = false;
+const EXAMPLES = ["HD현대일렉트릭 수주잔고가 얼마야? 쉽게 설명해줘", "세 회사 부채비율 한 번에 비교해줘", "최근에 큰 수주 계약 공시가 있었어?", "지금 사도 돼?"];
+EXAMPLES.forEach(t => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = () => ask(t); $("chips").append(b); });
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// 답변 본문(마크다운 표·굵게·줄바꿈만)을 안전하게 HTML로 바꾼다: 먼저 이스케이프한 뒤 변환한다.
+function render(text) {
+  const [body, ...srcParts] = text.split(/\n\s*출처:\s*\n/);
+  const lines = esc(body).split("\n"), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trim().startsWith("|")) {
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(lines[i++]); i--;
+      const cells = r => r.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const data = rows.filter(r => !/^\s*\|?[\s:|-]+\|?\s*$/.test(r));
+      out.push("<table>" + data.map((r, k) => "<tr>" + cells(r).map(c => k ? `<td>${c}</td>` : `<th>${c}</th>`).join("") + "</tr>").join("") + "</table>");
+    } else out.push(lines[i] + "<br>");
+  }
+  let html = out.join("").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  if (srcParts.length) html += `<div class="src"><b>출처</b><br>${esc(srcParts.join("\n")).replace(/\n/g, "<br>")}</div>`;
+  return html;
+}
+
+function add(cls, html) {
+  const m = document.createElement("div"); m.className = "msg " + cls;
+  const b = document.createElement("div"); b.className = "bubble"; b.innerHTML = html; m.append(b);
+  $("log").append(m); m.scrollIntoView({block: "end", behavior: "smooth"}); return b;
+}
+
+function extras(d) {
+  const det = (title, text) => `<details><summary>${title}</summary><pre>${esc(text)}</pre></details>`;
+  const ctx = d.contexts.map(c => `[${c.doc_id}] ${c.text}`).join("\n\n") || "(사용한 근거 없음)";
+  const tr = d.trace.map(t => `${t.step}\n  입력: ${t.input.slice(0, 160)}\n  결과: ${t.output.slice(0, 260)}`).join("\n\n");
+  return det(`근거 문단 (${d.contexts.length})`, ctx) + det(`처리 과정 (${d.trace.length}단계)`, tr);
+}
+
+async function post(question) {
+  const body = {question, ...(threadId ? {thread_id: threadId} : {})};
+  return fetch("/query", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || busy) return;
+  busy = true; $("send").disabled = true; $("q").value = "";
+  const me = add("me", ""); me.textContent = question;
+  const wait = add("bot", '<span class="dots">생각하는 중</span>');
+  try {
+    let r = await post(question);
+    if (r.status === 404) { threadId = null; r = await post(question); }   // 서버를 다시 켜서 대화가 사라졌으면 새 대화로 이어간다
+    if (!r.ok) throw new Error(r.status === 422 ? "질문을 입력해 주세요." : "처리 중 오류가 발생했어요. 잠시 뒤 다시 시도해 주세요. (" + r.status + ")");
+    const d = await r.json();
+    threadId = d.thread_id;
+    wait.innerHTML = render(d.answer) + extras(d);
+  } catch (e) {
+    wait.classList.add("err"); wait.textContent = e.message;
+  } finally { busy = false; $("send").disabled = false; $("q").focus(); }
+}
+
+$("f").onsubmit = e => { e.preventDefault(); ask($("q").value); };
+$("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($("q").value); } };
+</script>
+</body>
+</html>

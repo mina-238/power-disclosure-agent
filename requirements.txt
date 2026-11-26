@@ -1,0 +1,23 @@
+# 2026-11-26 평가(8~16차)에 쓴 .venv(Python 3.14)의 버전으로 고정. 버전이 다르면 RAGAS·langchain-aws 동작이 달라질 수 있다.
+# 데이터 수집·파싱
+requests==2.34.2
+python-dotenv==1.2.4
+beautifulsoup4==4.15.0
+# RAG / 에이전트
+boto3==1.44.12
+langchain==1.5.2
+langchain-aws==1.10.0
+langchain-chroma==1.2.0
+langgraph==1.2.24
+chromadb==1.5.9
+rank-bm25==0.2.2
+# 관측(트레이스)
+langsmith==0.16.2
+# API (2일차에 사용)
+fastapi==0.165.0
+uvicorn==0.54.0
+# 평가 (2일차에 사용)
+ragas==0.4.4
+finance-datareader==0.9.202
+pandas==3.1.1
+kiwipiepy==0.25.1

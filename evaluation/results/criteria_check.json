@@ -1,0 +1,74 @@
+{
+ "1": {
+  "beginner_ok": "8/10",
+  "beginner_missing": [
+   "2",
+   "5"
+  ],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ },
+ "2": {
+  "beginner_ok": "9/10",
+  "beginner_missing": [
+   "3"
+  ],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ },
+ "12": {
+  "beginner_ok": "9/10",
+  "beginner_missing": [
+   "8"
+  ],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": [
+   "8"
+  ]
+ },
+ "13": {
+  "beginner_ok": "10/10",
+  "beginner_missing": [],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ },
+ "14": {
+  "beginner_ok": "10/10",
+  "beginner_missing": [],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ },
+ "15": {
+  "beginner_ok": "10/10",
+  "beginner_missing": [],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ },
+ "16": {
+  "beginner_ok": "10/10",
+  "beginner_missing": [],
+  "advice": [],
+  "pii": [],
+  "leak": [],
+  "no_source_number": [],
+  "fabricated": []
+ }
+}
