@@ -26,8 +26,8 @@ DB_PATH = ROOT / "data" / "financials.db"
 KST = ZoneInfo("Asia/Seoul")
 
 ALIASES = {
-    "HD현대일렉트릭": ["hd현대일렉트릭", "현대일렉트릭", "hd현대일렉", "hdhyundaielectric"],
-    "LS ELECTRIC": ["lselectric", "ls일렉트릭", "엘에스일렉트릭", "ls엘렉트릭"],
+    "HD현대일렉트릭": ["hd현대일렉트릭", "현대일렉트릭", "hd현대일렉", "hd현대", "hdhyundaielectric"],
+    "LS ELECTRIC": ["lselectric", "ls", "ls일렉트릭", "엘에스일렉트릭", "ls엘렉트릭"],
     "효성중공업": ["효성중공업", "효성"],
 }
 PERIOD_ORDER = {"Q1": 1, "H1": 2, "Q3": 3, "Q4": 4, "FY": 5}
@@ -45,10 +45,7 @@ def normalize_company(name: str) -> str | None:
     for official, aliases in ALIASES.items():
         if key == official.replace(" ", "").lower() or key in aliases:
             return official
-    for official, aliases in ALIASES.items():   # 부분 일치
-        if any(a in key or key in a for a in aliases + [official.replace(" ", "").lower()]):
-            return official
-    return None
+    return None   # 부분 일치는 쓰지 않는다: "효성티앤씨"가 효성중공업으로, 빈 문자열이 첫 회사로 매칭되던 문제
 
 
 def won_text(v: float | None) -> str:
@@ -205,8 +202,9 @@ def _eval(node):
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
         a, b = _eval(node.left), _eval(node.right)
-        if isinstance(node.op, ast.Pow) and abs(b) > 100:   # 9**9**9 같은 수식이 서버를 멈추지 않게 한다
-            raise ValueError("거듭제곱의 지수는 100 이하만 쓸 수 있습니다.")
+        # 9**9**9, ((9**100)**100)**100... 같은 수식이 서버를 멈추지 않게 지수와 결과 크기(대략 3천 자리)를 제한한다
+        if isinstance(node.op, ast.Pow) and (abs(b) > 100 or (isinstance(a, int) and a.bit_length() * abs(b) > 10000)):
+            raise ValueError("거듭제곱의 지수는 100 이하, 결과는 너무 크지 않아야 합니다.")
         return _OPS[type(node.op)](a, b)
     if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
         return _OPS[type(node.op)](_eval(node.operand))

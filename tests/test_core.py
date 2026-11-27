@@ -6,19 +6,27 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from guards import mask_pii  # noqa: E402
 from load_financials import add_q4  # noqa: E402
-from tools import safe_calc  # noqa: E402
+from tools import normalize_company, safe_calc  # noqa: E402
 
 
 def test_calc():
     assert safe_calc("(3000-2000)/2000*100") == 50
     assert safe_calc("2**10") == 1024
     assert safe_calc("1,000 + 500") == 1500   # 천 단위 쉼표
-    for bad in ["9**9**9", "10**101", "__import__('os')", "1/0"]:   # 거듭제곱 폭탄·코드 실행·0 나눗셈은 거절
+    for bad in ["9**9**9", "10**101", "((((9**100)**100)**100)**100)", "__import__('os')", "1/0"]:   # 거듭제곱 폭탄·코드 실행·0 나눗셈은 거절
         try:
             safe_calc(bad)
         except (ValueError, ZeroDivisionError, SyntaxError):
             continue
         raise AssertionError(f"거절해야 하는 수식을 계산함: {bad}")
+
+
+def test_company_names():
+    for name, want in [("HD현대일렉트릭", "HD현대일렉트릭"), ("HD 현대 일렉트릭", "HD현대일렉트릭"), ("LS ELECTRIC", "LS ELECTRIC"),
+                       ("LS", "LS ELECTRIC"), ("효성", "효성중공업"), ("효성중공업", "효성중공업")]:
+        assert normalize_company(name) == want, name
+    for name in ["효성티앤씨", "", "일", "삼성전자", "LS전선"]:   # 부분만 겹치는 이름은 다른 회사로 매칭하지 않는다
+        assert normalize_company(name) is None, name
 
 
 def test_pii():
